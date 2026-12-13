@@ -1,15 +1,45 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:http/http.dart' as http;
 
-import '../models/product.dart';
-import '../widgets/product_card.dart';
-import 'products_details.dart';
+import '../models/jwels.dart';
 import 'settings.dart';
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key, required this.onThemeChanged});
 
   final ValueChanged<bool> onThemeChanged;
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  List<Jewel> jwels = [];
+
+
+  Future<void> getJewels() async {
+    final response = await http.get(
+      Uri.parse('https://fakestoreapi.com/products'),
+    );
+    final List data = jsonDecode(response.body);
+
+    setState(() {
+      jwels = data
+          .where((item) => item['category'] == 'jewelery')
+          .map((item) => Jewel.fromJson(item))
+          .toList();
+    });
+  }
+
+
+  @override
+  void initState() {
+    super.initState();
+    getJewels();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,37 +54,30 @@ class HomePage extends StatelessWidget {
                 context,
                 MaterialPageRoute(
                   builder: (context) =>
-                      SettingsPage(onThemeChanged: onThemeChanged),
+                      SettingsPage(onThemeChanged: widget.onThemeChanged),
                 ),
               );
             },
           ),
         ],
       ),
-      body: GridView.builder(
-        padding: const EdgeInsets.all(16),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          crossAxisSpacing: 16,
-          mainAxisSpacing: 16,
-          childAspectRatio: 0.78,
-        ),
-        itemCount: products.length,
-        itemBuilder: (context, index) {
-          final product = products[index];
-          return ProductCard(
-            product: product,
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => ProductDetailsPage(product: product),
-                ),
-              );
-            },
-          );
-        },
-      ),
+      
+      body: jwels.isEmpty
+          ? const Center(child: CircularProgressIndicator())
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: jwels.length,
+              itemBuilder: (context, index) {
+                final jewel = jwels[index];
+                return Card(
+                  child: ListTile(
+                    leading: Image.network(jewel.image, width: 60, height: 60),
+                    title: Text(jewel.title),
+                    subtitle: Text('\$${jewel.price}'),
+                  ),
+                );
+              },
+            ),
     );
   }
 }
